@@ -16,5 +16,14 @@ func echo(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	conn.Close()
+	defer conn.Close()
+	for {
+		kind, payload, err := conn.ReadMessage()
+		if err != nil {
+			return
+		}
+		if err := conn.WriteMessage(kind, payload); err != nil {
+			return
+		}
+	}
 }
