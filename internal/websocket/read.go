@@ -16,7 +16,16 @@ func readFrame(r io.Reader) (frame, error) {
 	if header[0]&0x70 != 0 || header[1]&0x80 == 0 {
 		return f, errProtocol
 	}
-	if !f.final || (f.opcode != Text && f.opcode != Binary) {
+	switch f.opcode {
+	case Text, Binary:
+		if !f.final {
+			return f, errProtocol
+		}
+	case closeFrame, ping, pong:
+		if !f.final || n > 125 {
+			return f, errProtocol
+		}
+	default:
 		return f, errProtocol
 	}
 	switch n {
@@ -37,7 +46,7 @@ func readFrame(r io.Reader) (frame, error) {
 			return f, errProtocol
 		}
 	}
-	if n > maxMessage {
+	if f.opcode < 8 && n > maxMessage {
 		return f, errSize
 	}
 	var mask [4]byte
