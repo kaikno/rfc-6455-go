@@ -2,6 +2,7 @@ package websocket
 
 import (
 	"encoding/binary"
+	"unicode/utf8"
 )
 
 // WriteMessage sends one complete unmasked server message.
@@ -11,6 +12,9 @@ func (c *Conn) WriteMessage(kind byte, p []byte) error {
 	}
 	if len(p) > maxMessage {
 		return errSize
+	}
+	if kind == Text && !utf8.Valid(p) {
+		return errText
 	}
 	return c.writeFrame(kind, p)
 }

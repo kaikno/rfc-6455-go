@@ -6,7 +6,7 @@ import (
 )
 
 // readFrame validates the header before allocating or waiting for the payload (§5.2).
-func readFrame(r io.Reader) (frame, error) {
+func readFrame(r io.Reader, fragmented bool, remaining int) (frame, error) {
 	var header [2]byte
 	if _, err := io.ReadFull(r, header[:]); err != nil {
 		return frame{}, err
@@ -17,8 +17,8 @@ func readFrame(r io.Reader) (frame, error) {
 		return f, errProtocol
 	}
 	switch f.opcode {
-	case Text, Binary:
-		if !f.final {
+	case continuation, Text, Binary:
+		if (f.opcode == continuation) != fragmented {
 			return f, errProtocol
 		}
 	case closeFrame, ping, pong:
@@ -46,7 +46,7 @@ func readFrame(r io.Reader) (frame, error) {
 			return f, errProtocol
 		}
 	}
-	if f.opcode < 8 && n > maxMessage {
+	if f.opcode < 8 && n > uint64(remaining) {
 		return f, errSize
 	}
 	var mask [4]byte

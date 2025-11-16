@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/binary"
 	"io"
+	"unicode/utf8"
 )
 
 // Conn is used sequentially by one handler. After any error, call Close.
@@ -15,11 +16,12 @@ type Conn struct {
 // Close releases the transport after the message loop ends.
 func (c *Conn) Close() error { return c.socket.Close() }
 
-// ReadMessage handles control frames (§§5.4–5.5).
+// ReadMessage handles control frames even between fragments (§§5.4–5.5).
 func (c *Conn) ReadMessage() (byte, []byte, error) {
-
+	var kind byte
+	var data []byte
 	for {
-		f, err := readFrame(c.rw)
+		f, err := readFrame(c.rw, kind != 0, maxMessage-len(data))
 		if err != nil {
 			return 0, nil, c.fail(err)
 		}
@@ -37,7 +39,17 @@ func (c *Conn) ReadMessage() (byte, []byte, error) {
 			}
 			return 0, nil, ErrClosed
 		case Text, Binary:
-			return f.opcode, f.payload, nil
+			kind = f.opcode
+			data = f.payload
+		case continuation:
+			data = append(data, f.payload...)
+		}
+		if f.final {
+			// A single code point may span multiple frames.
+			if kind == Text && !utf8.Valid(data) {
+				return 0, nil, c.fail(errText)
+			}
+			return kind, data, nil
 		}
 	}
 }
