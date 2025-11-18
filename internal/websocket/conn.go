@@ -34,6 +34,13 @@ func (c *Conn) ReadMessage() (byte, []byte, error) {
 		case pong:
 			continue
 		case closeFrame:
+			if err := validateClose(f.payload); err != nil {
+				return 0, nil, c.fail(err)
+			}
+			// 1010 is specific to clients requesting extensions.
+			if len(f.payload) >= 2 && binary.BigEndian.Uint16(f.payload) == 1010 {
+				f.payload = nil
+			}
 			if err := c.writeFrame(closeFrame, f.payload); err != nil {
 				return 0, nil, err
 			}

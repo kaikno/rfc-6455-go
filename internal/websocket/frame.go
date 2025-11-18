@@ -1,7 +1,9 @@
 package websocket
 
 import (
+	"encoding/binary"
 	"errors"
+	"unicode/utf8"
 )
 
 const (
@@ -33,3 +35,24 @@ var (
 	errSize     = &failure{1009, "message exceeds 1 MiB"}
 	ErrClosed   = errors.New("peer closed WebSocket")
 )
+
+func validateClose(p []byte) error {
+	if len(p) == 0 {
+		return nil
+	}
+	if len(p) == 1 {
+		return errProtocol
+	}
+	code := binary.BigEndian.Uint16(p)
+	switch code {
+	case 1000, 1001, 1002, 1003, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014:
+	default:
+		if code < 3000 || code >= 5000 {
+			return errProtocol
+		}
+	}
+	if !utf8.Valid(p[2:]) {
+		return errText
+	}
+	return nil
+}
