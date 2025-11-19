@@ -3,12 +3,15 @@ package main
 import (
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/kaikno/websocket/internal/websocket"
 )
 
 func main() {
-	log.Fatal(http.ListenAndServe(":8080", http.HandlerFunc(echo)))
+	server := &http.Server{Addr: ":8080", Handler: http.HandlerFunc(echo), ReadHeaderTimeout: 5 * time.Second}
+	log.Printf("WebSocket echo server listening on %s", server.Addr)
+	log.Fatal(server.ListenAndServe())
 }
 
 func echo(w http.ResponseWriter, r *http.Request) {
