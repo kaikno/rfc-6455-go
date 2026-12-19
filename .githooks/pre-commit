@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+
+# Lint exactly what will be committed, including partially staged files.
+snapshot=$(mktemp -d)
+trap 'rm -rf "$snapshot"' EXIT
+git checkout-index --all --prefix="$snapshot/"
+make -C "$snapshot" lint
